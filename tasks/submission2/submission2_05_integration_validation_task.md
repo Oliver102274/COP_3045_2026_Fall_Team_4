@@ -55,7 +55,7 @@ Review:
 
 ### 4. Update Documentation
 
-- Update `README.md` to describe the final data preparation package, its reusable functions, and the `DataCleaner` class.
+- Update `README.md` to describe the final `data_preparation` package, its reusable functions, and the `DataCleaner` class.
 - Explain constructor attributes, instance methods, and underscore-based encapsulation briefly in beginner-friendly language.
 - Document the existing entry point, standalone preparation commands, test commands, generated output locations, and the fact that running stages replaces their outputs.
 - Explain setup using the actual environment file and the verified PDF library.

@@ -13,14 +13,13 @@ from unittest.mock import patch
 import pandas as pd
 from pandas.testing import assert_frame_equal
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(PROJECT_ROOT))
-
 from data_preparation import (
     load_csv_datasets, validate_required_columns,
     validate_required_datasets, validate_unique_keys,
 )
 from data_preparation.validation import REQUIRED_DATASETS
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
 class LoadingTests(unittest.TestCase):
@@ -118,7 +117,7 @@ class ValidationTests(unittest.TestCase):
 
     def test_imports_from_different_working_directories_without_io(self):
         script = PROJECT_ROOT / "01_Data_Collection/data_collection.py"
-        # run_path uses the direct-script import setup without entering __main__.
+        # run_path imports the launcher without entering __main__.
         code = (
             "import runpy; from unittest.mock import patch; "
             "from pathlib import Path; import pandas as pd; "

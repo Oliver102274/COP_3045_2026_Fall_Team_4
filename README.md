@@ -142,7 +142,7 @@ COP_3045_2026_Fall_Team_4/
 |   `-- *.png                             # Four generated report charts
 |-- Application/
 |   `-- main.py                           # Coordinate all seven workflow stages
-|-- data_preparation/                     # Reusable data preparation package
+|-- data_preparation/                     # Reusable data_preparation package
 |   |-- __init__.py                       # Expose public functions and DataCleaner
 |   |-- loading.py                        # Discover and read source CSV files
 |   |-- validation.py                     # Check required sources, columns, and keys
@@ -170,6 +170,7 @@ COP_3045_2026_Fall_Team_4/
 |   |-- test_application.py                # Entry-point failure-handling tests
 |   `-- test_reporting.py                 # Report analysis and generation tests
 |-- .gitignore                            # Files excluded from version control
+|-- pyproject.toml                        # data_preparation installation metadata
 |-- environment.yml                       # Conda environment and dependencies
 `-- README.md                             # Setup, architecture, and usage guide
 ```
@@ -205,7 +206,7 @@ The report preserves the first submission's calculations and analytical limitati
 
 ### Data Preparation Architecture
 
-Nicolas's `data_preparation` package supplies reusable CSV loading, source validation, database creation, read-only table loading, analytical joins, and cleaning. The original stage scripts coordinate these operations; importing them does not run the workflow. Paths come from script locations, allowing direct execution from another working directory. The intentional imports after path setup use `# noqa: E402` where applicable.
+Nicolas's `data_preparation` package supplies reusable CSV loading, source validation, database creation, read-only table loading, analytical joins, and cleaning. The original stage scripts coordinate these operations; importing them does not run the workflow. Paths come from script locations, allowing direct execution from another working directory. The `data_preparation` package is installed in editable mode, so preparation scripts and tests import it without modifying `sys.path`. Teammate-owned EDA/reporting path adjustments remain outside this preparation change.
 
 Collection retains one row per job/skill match. The analytical dataset aggregates sorted unique skill names and retains one row per original job, including jobs without skills or lookup matches. Exact IDs are used without guessed corrections. Incomplete skills matches limit skills analysis; missing skills do not mean no skills are required.
 
@@ -267,7 +268,17 @@ Install Miniconda or Anaconda first, then open a Conda-enabled terminal (for exa
    conda activate cop3045
    ```
 
-4. Run the application
+4. Install the `data_preparation` package
+
+   From the repository root, where `pyproject.toml` is located:
+
+   ```bash
+   python -m pip install --no-deps --no-build-isolation -e .
+   ```
+
+   Run this once per new environment or checkout. Ordinary updates to existing Python files are available automatically. Reinstall if you move the checkout or change its package configuration.
+
+5. Run the application
 
    From the repository root, run the complete workflow:
 
@@ -286,6 +297,7 @@ If you already have a `cop3045` environment, create a separate environment inste
 ```bash
 conda env create -f environment.yml -n cop3045-submission2
 conda activate cop3045-submission2
+python -m pip install --no-deps --no-build-isolation -e .
 ```
 
 Validation on November 24, 2026 used `C:/Users/nmcav/anaconda3/envs/cop3045/python.exe` (Python 3.14.7). The complete merged suite and isolated seven-stage workflow were verified in that existing environment. A new offline environment was attempted at a temporary prefix using `conda env create --prefix "<temporary-folder>/cop3045-submission2-validation-20261124" --file environment.yml --offline --yes`. Creation failed during dependency resolution because cached channel metadata/packages were unavailable; this does not establish whether those packages are available online. No successful clean-environment creation or test is claimed. Use the separate environment commands above on a connected Conda installation, then rerun tests and the workflow. Exact direct-version pins are not a transitive lockfile.
@@ -351,3 +363,17 @@ Each component contributes to the overall pipeline, demonstrating how separate t
 💗 Data tells a story. Good analysis helps us understand it. ✨
 
 Built collaboratively with Python, teamwork, and a little bit of data magic. 🪄
+
+### Editable `data_preparation` Package Setup
+
+After activating the environment, run from the repository root:
+
+```bash
+python -m pip install --no-deps --no-build-isolation -e .
+```
+
+This registers `data_preparation` with the selected interpreter; setuptools is declared in the environment file. Application dependencies remain managed by `environment.yml`. Editable installation reads code from this checkout, so Python-file edits do not need reinstallation. Reinstall if you move the checkout or change packaging configuration. The editable installation registers only the `data_preparation` package; the numbered scripts and raw datasets remain in the repository. This is not a standalone distribution of the entire application.
+
+Existing commands such as `python Application/main.py` and `python 03_Data_Cleaning/clean_data.py` remain valid. From another directory, use the absolute script path with the same installed environment. New project copies need their own installation; otherwise imports may resolve to an older checkout. Do not set `PYTHONPATH` to compensate for a missing installation.
+
+Package-import verification on December 8, 2026 passed all 96 tests and 35 subtests in `cop3045`, with the existing plotting deprecation warning. A separate temporary virtual environment reused the installed application dependencies, installed a temporary checkout in editable mode, and confirmed imports resolved to that checkout. Its 12 preparation tests, full suite, and seven-stage application run passed; analytical and cleaned CSVs matched the baselines. This verifies editable installation and integration, not fresh dependency resolution from `environment.yml`. Pylance/Ruff editor diagnostics require a separate VS Code review.

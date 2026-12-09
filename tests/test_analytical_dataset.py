@@ -4,20 +4,18 @@ import contextlib
 import io
 from pathlib import Path
 import runpy
-import sys
 import unittest
 from unittest.mock import Mock, patch
 
 import pandas as pd
 from pandas.testing import assert_frame_equal
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(PROJECT_ROOT))
-
-from data_preparation import (  # noqa: E402
+from data_preparation import (
     build_analytical_dataset, calculate_skill_coverage, print_skill_coverage,
     summarize_skills, validate_job_preservation,
 )
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
 def sources():
