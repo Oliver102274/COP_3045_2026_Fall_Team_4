@@ -16,10 +16,10 @@ from pandas.testing import assert_frame_equal
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import SQLAlchemyError
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(PROJECT_ROOT))
-
 from data_preparation import create_database, read_source_tables
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
 from data_preparation.validation import REQUIRED_DATASETS
 
 

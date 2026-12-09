@@ -1,22 +1,16 @@
 # Step 1: Import the tools used to locate files and work with table data.
 # Path builds file paths; pandas reads CSV files into tables called DataFrames.
 from pathlib import Path
-import sys
 
 import pandas as pd
 
-
-# Direct script launches put this folder, rather than the repository, on sys.path.
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.insert(0, str(PROJECT_ROOT))
-
-from data_preparation import ( #noqa: E402
+from data_preparation import (
     load_csv_datasets,
     validate_required_columns,
     validate_required_datasets,
     validate_unique_keys,
 )
+
 
 # Step 2: Locate the raw data folder using this Python file's location.
 # __file__ is this script; resolve() gives its absolute path. The first parent

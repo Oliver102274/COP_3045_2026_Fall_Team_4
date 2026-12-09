@@ -5,17 +5,14 @@ import sys
 
 from pandas.errors import MergeError
 
-
-DATABASE_DIR = Path(__file__).resolve().parent
-DATABASE_PATH = DATABASE_DIR / "project.db"
-PROJECT_ROOT = DATABASE_DIR.parent
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.insert(0, str(PROJECT_ROOT))
-
-from data_preparation import (  # noqa: E402
+from data_preparation import (
     build_analytical_dataset, calculate_skill_coverage,
     print_skill_coverage, read_source_tables,
 )
+
+
+DATABASE_DIR = Path(__file__).resolve().parent
+DATABASE_PATH = DATABASE_DIR / "project.db"
 
 
 def main() -> int:

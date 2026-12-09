@@ -19,7 +19,7 @@ STAGES = [
 ]
 
 
-def main():
+def main() -> int:
     """Execute every stage in order; stop immediately if a script fails."""
     environment = os.environ.copy()
     environment["MPLBACKEND"] = "Agg"
