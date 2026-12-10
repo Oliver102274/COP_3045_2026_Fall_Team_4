@@ -4,6 +4,7 @@ import contextlib
 import io
 import os
 from pathlib import Path
+import runpy
 import subprocess
 import sys
 import tempfile
@@ -14,16 +15,11 @@ import numpy as np
 import pandas as pd
 from pandas.testing import assert_frame_equal
 
+from nongraphical import NonGraphicalAnalyzer, build_tables, prepare_data
+from nongraphical import tables as eda_tables
+
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-EDA_DIR = PROJECT_ROOT / "04_EDA"
-for import_root in (PROJECT_ROOT, EDA_DIR):
-    if str(import_root) not in sys.path:
-        sys.path.insert(0, str(import_root))
-
-import nongraphical_analysis  # noqa: E402
-from nongraphical import NonGraphicalAnalyzer, build_tables, prepare_data  # noqa: E402
-from nongraphical import tables as eda_tables  # noqa: E402
-
+LAUNCHER_PATH = PROJECT_ROOT / "04_EDA" / "nongraphical_analysis.py"
 TABLE_NAMES = [
     "missing_values", "numeric_summary", "category_counts", "salary_by_group",
     "experience_by_remote_counts", "experience_by_remote_median_salary",
@@ -261,13 +257,16 @@ class AnalyzerTests(unittest.TestCase):
             assert_frame_equal(first[name], second[name])
 
     def test_imports_and_constructor_have_no_side_effects(self) -> None:
+        # The installed packages must resolve from an unrelated working directory
+        # without any path set up by the caller.
         code = (
-            "from pathlib import Path; import nongraphical, nongraphical_analysis; "
+            "from pathlib import Path; import runpy; import nongraphical; "
             "import nongraphical.tables, nongraphical.analyzer; "
+            f"runpy.run_path({str(LAUNCHER_PATH)!r}); "
             "nongraphical.NonGraphicalAnalyzer(Path('missing.csv'), Path('output'))"
         )
         env = os.environ.copy()
-        env["PYTHONPATH"] = os.pathsep.join([str(EDA_DIR), str(PROJECT_ROOT)])
+        env.pop("PYTHONPATH", None)
         result = subprocess.run(
             [sys.executable, "-B", "-c", code], cwd=self.root,
             env=env, capture_output=True, text=True,
@@ -303,14 +302,16 @@ class AnalyzerTests(unittest.TestCase):
         self.assertEqual(self.output.read_text(), "Existing file must remain unchanged.")
 
     def test_launcher_exit_codes(self) -> None:
-        with patch.object(nongraphical_analysis.NonGraphicalAnalyzer, "run") as run, \
+        # Loading the launcher by path defines main() without running the stage.
+        main = runpy.run_path(str(LAUNCHER_PATH))["main"]
+        with patch.object(NonGraphicalAnalyzer, "run") as run, \
              contextlib.redirect_stderr(io.StringIO()) as errors:
-            self.assertEqual(nongraphical_analysis.main(), 0)
+            self.assertEqual(main(), 0)
             self.assertEqual(errors.getvalue(), "")
             for error in (ValueError("bad data"), FileNotFoundError("no file")):
                 with self.subTest(error=type(error).__name__):
                     run.side_effect = error
-                    self.assertEqual(nongraphical_analysis.main(), 1)
+                    self.assertEqual(main(), 1)
                     self.assertIn(f"Non-graphical EDA failed: {error}", errors.getvalue())
 
 

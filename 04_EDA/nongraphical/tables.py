@@ -7,6 +7,7 @@ reads files, or writes files, so the calculations can be reused by other stages.
 from collections.abc import Sequence
 
 import pandas as pd
+from pandas.api.types import is_bool_dtype, is_numeric_dtype
 
 from data_preparation.validation import validate_required_columns
 
@@ -41,10 +42,11 @@ GROUP_COLUMNS = tuple(
     column for column in CATEGORY_COLUMNS if column != "employment_type"
 )
 # The midpoint is derived by prepare_data, so the cleaned CSV need not supply it.
+SOURCE_NUMERIC_COLUMNS = tuple(
+    column for column in NUMERIC_COLUMNS if column != MIDPOINT_COLUMN
+)
 REQUIRED_COLUMNS = tuple(dict.fromkeys(
-    column
-    for column in ("job_id", "skills", *NUMERIC_COLUMNS, *CATEGORY_COLUMNS)
-    if column != MIDPOINT_COLUMN
+    ("job_id", "skills", *SOURCE_NUMERIC_COLUMNS, *CATEGORY_COLUMNS)
 ))
 # These tables keep their row labels in the index, so the index is saved too.
 INDEXED_TABLES = frozenset({
@@ -56,10 +58,23 @@ INDEXED_TABLES = frozenset({
 
 
 def validate_data(df: pd.DataFrame) -> None:
-    """Require at least one job and every column used by the analysis."""
+    """Require every analyzed column, at least one job, and numeric measures.
+
+    Missing values are allowed. Text or true/false values in a numeric column
+    are rejected here so that the summaries never fail part-way through.
+    """
     validate_required_columns(df, "Cleaned dataset", REQUIRED_COLUMNS)
     if df.empty:
         raise ValueError("Cleaned dataset has no rows to analyze.")
+    not_numeric = [
+        column
+        for column in SOURCE_NUMERIC_COLUMNS
+        if not is_numeric_dtype(df[column]) or is_bool_dtype(df[column])
+    ]
+    if not_numeric:
+        raise ValueError(
+            f"Cleaned dataset has non-numeric values in numeric columns: {not_numeric}"
+        )
 
 
 def ordered_category(series: pd.Series, order: Sequence[str]) -> pd.Categorical:
@@ -204,9 +219,12 @@ def numeric_correlation(
 def pair_correlation(df: pd.DataFrame, first: str, second: str) -> tuple[int, float]:
     """Correlate two columns using only jobs that have both values.
 
-    Returns the number of jobs used and the coefficient.
+    Returns the number of jobs used and the coefficient. The coefficient is
+    missing when fewer than two jobs have both values.
     """
     pair = df[[first, second]].dropna()
+    if len(pair) < 2:
+        return len(pair), float("nan")
     return len(pair), pair[first].corr(pair[second])
 
 

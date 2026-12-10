@@ -1,7 +1,8 @@
 """Reusable non-graphical EDA; importing the package reads and writes no files.
 
-The table functions reuse data_preparation's column validation, so the project
-root must be importable. The launcher and the tests add it to sys.path.
+pyproject.toml registers this package next to data_preparation, so after
+`python -m pip install --no-deps --no-build-isolation -e .` both are importable
+from any directory without changing sys.path.
 """
 
 from .analyzer import NonGraphicalAnalyzer
