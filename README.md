@@ -125,7 +125,7 @@ Install Miniconda or Anaconda first, then open a Conda-enabled terminal (for exa
    conda activate cop3045
    ```
 
-4. Install the `data_preparation` package
+4. Install the project packages
 
    From the repository root, where `pyproject.toml` is located:
 
@@ -133,7 +133,7 @@ Install Miniconda or Anaconda first, then open a Conda-enabled terminal (for exa
    python -m pip install --no-deps --no-build-isolation -e .
    ```
 
-   Install once per environment and project folder. Reinstall if you move the folder or change package configuration; ordinary Python-file updates do not require it.
+   This makes `data_preparation` and the non-graphical EDA package `nongraphical` (kept in `04_EDA/`) importable from any directory. Install once per environment and project folder. Reinstall if you move the folder or change package configuration; ordinary Python-file updates do not require it.
 
 5. Run the application
 
@@ -262,10 +262,11 @@ COP_3045_2026_Fall_Team_4/
 |   |-- test_data_cleaning.py              # Cleaning rules and DataCleaner tests
 |   |-- test_preparation_pytest.py        # Twelve pytest-style preparation tests
 |   |-- test_nongraphical_analysis.py      # EDA table and NonGraphicalAnalyzer tests
+|   |-- test_nongraphical_pytest.py       # Pytest-style non-graphical EDA tests
 |   |-- test_application.py                # Entry-point failure-handling tests
 |   `-- test_reporting.py                 # Report analysis and generation tests
 |-- .gitignore                            # Files excluded from version control
-|-- pyproject.toml                        # data_preparation installation metadata
+|-- pyproject.toml                        # Installation metadata for both packages
 |-- environment.yml                       # Conda environment and dependencies
 `-- README.md                             # Setup, architecture, and usage guide
 ```
@@ -299,9 +300,10 @@ The preparation scripts call these functions and methods in sequence. The cleane
 
 Ruben's `04_EDA/nongraphical` package calculates the descriptive tables. `nongraphical_analysis.py` is a small launcher with a `main()` function and an execution guard; importing it or the package reads and writes no files.
 
-- `tables.py` holds one function per calculation: missing values, numeric summaries, category counts, salary by group, cross-tabulations, correlations, and skill counts. Each takes a DataFrame and returns a new table without printing or file access, so other stages can reuse them. `prepare_data(df)` checks the required columns with `data_preparation`'s `validate_required_columns` and returns a copy with the salary midpoint, ordered labels, and matched-skills flag. `build_tables(df)` returns all nine tables by name.
-- `analyzer.py` defines `NonGraphicalAnalyzer(input_path, output_dir)`. Its constructor stores `_input_path` and `_output_dir` without reading files. `run()` loads the cleaned CSV, prints the ten console sections, saves the tables, and returns them; `load_data()` and `save_tables()` handle the files. Underscores mark internal attributes and methods by convention.
-- A missing or unreadable cleaned CSV, missing columns, an empty dataset, or an output failure produces a descriptive message and a nonzero exit status, which stops the application.
+- `pyproject.toml` registers the package, so `from nongraphical import NonGraphicalAnalyzer` works from any directory after the installation step. The launcher, the package, and their tests do not modify `sys.path`.
+- `tables.py` holds one function per calculation: missing values, numeric summaries, category counts, salary by group, cross-tabulations, correlations, and skill counts. Each takes a DataFrame and returns a new table without printing or file access, so other stages can reuse them. `prepare_data(df)` checks the required columns with `data_preparation`'s `validate_required_columns`, checks that the numeric columns hold numbers, and returns a copy with the salary midpoint, ordered labels, and matched-skills flag. `build_tables(df)` returns all nine tables by name.
+- `analyzer.py` defines `NonGraphicalAnalyzer(input_path, output_dir)`. Its constructor stores `_input_path` and `_output_dir` without reading files. `run()` loads the cleaned CSV, prints the ten console sections, saves the tables, and returns them; `load_data()` and `save_tables()` handle the files. Each console section has its own short method, such as `_print_missing_values()` or `_print_correlations()`, and `_print_report()` calls them in order. Underscores mark internal attributes and methods by convention.
+- A missing or unreadable cleaned CSV, missing columns, text in a numeric column, an empty dataset, or an output failure produces a descriptive message and a nonzero exit status, which stops the application.
 
 The calculations are unchanged: on the included cleaned data, the nine CSV tables and the console output are identical to those of the earlier single-script version. Skill frequencies describe jobs with a skill match only and do not mean that unmatched jobs require no skills.
 
@@ -330,6 +332,14 @@ python -m pytest tests/test_preparation_pytest.py -v
 ```
 
 The tests cover normal, boundary, and invalid inputs for key validation, dataset joins, and cleaning.
+
+Run only the non-graphical EDA tests:
+
+```bash
+python -m pytest tests/test_nongraphical_pytest.py tests/test_nongraphical_analysis.py -v
+```
+
+These cover the table calculations, input validation, each console section, and the file workflow, using small synthetic data and temporary folders.
 
 ### Git Bash Temporary-Folder Errors
 

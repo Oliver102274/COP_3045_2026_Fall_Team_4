@@ -5,8 +5,11 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "cop3045-data-preparation"
 version = "0.1.0"
-description = "Reusable data preparation for the COP 3045 team application"
+description = "Reusable data preparation and non-graphical EDA for the COP 3045 team application"
 requires-python = ">=3.12"
 
 [tool.setuptools]
-packages = ["data_preparation"]
+packages = ["data_preparation", "nongraphical"]
+
+[tool.setuptools.package-dir]
+nongraphical = "04_EDA/nongraphical"

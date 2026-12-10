@@ -3,16 +3,13 @@
 from pathlib import Path
 import sys
 
+from nongraphical import NonGraphicalAnalyzer
+
 
 ANALYSIS_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = ANALYSIS_DIR.parent
 INPUT_PATH = PROJECT_ROOT / "03_Data_Cleaning" / "clean_data.csv"
 OUTPUT_DIR = ANALYSIS_DIR / "output"
-for import_root in (PROJECT_ROOT, ANALYSIS_DIR):
-    if str(import_root) not in sys.path:
-        sys.path.insert(0, str(import_root))
-
-from nongraphical import NonGraphicalAnalyzer  # noqa: E402
 
 
 def main() -> int:
