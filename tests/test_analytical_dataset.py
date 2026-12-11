@@ -4,20 +4,18 @@ import contextlib
 import io
 from pathlib import Path
 import runpy
-import sys
 import unittest
 from unittest.mock import Mock, patch
 
 import pandas as pd
 from pandas.testing import assert_frame_equal
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(PROJECT_ROOT))
-
 from data_preparation import (
     build_analytical_dataset, calculate_skill_coverage, print_skill_coverage,
     summarize_skills, validate_job_preservation,
 )
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
 def sources():
@@ -102,7 +100,7 @@ class AnalyticalTests(unittest.TestCase):
     def test_job_preservation_failures(self):
         jobs = sources()["ai_jobs"]
         for result in (jobs.iloc[:-1], jobs.assign(job_id=["J2", "J2", "J3", "J4"]),
-                       jobs.assign(job_id=["J2", "J1", None, "J4"]),
+                       jobs.assign(job_id=pd.Series(["J2", "J1", None, "J4"], dtype="string")),
                        jobs.assign(job_id=["J2", "J1", "OTHER", "J4"])):
             with self.assertRaisesRegex(ValueError, "every job exactly once"):
                 validate_job_preservation(jobs, result)

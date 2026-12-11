@@ -9,10 +9,12 @@ dependencies:
   - numpy=2.5.3
   - sqlalchemy=2.0.52
   - pillow=12.3.0
+  - setuptools=83.0.0
   - pip=26.2.1
   # fpdf2 imports as fpdf; do not also install legacy fpdf.
   - fpdf2=2.8.9
   - pip:
+      - pytest==9.2.0
       - matplotlib==3.11.2
       - seaborn==0.13.2
       - setuptools==83.0.0

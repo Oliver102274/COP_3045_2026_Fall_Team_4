@@ -1,16 +1,14 @@
-"""Create the source database through the reusable preparation package."""
+"""Create the source database through the reusable data_preparation package."""
 
 from pathlib import Path
 import sys
+
+from data_preparation import create_database
 
 
 DATABASE_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = DATABASE_DIR.parent
 RAW_DATA_DIR = PROJECT_ROOT / "00_Raw_Data"
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.insert(0, str(PROJECT_ROOT))
-
-from data_preparation import create_database  # noqa: E402
 
 
 def main() -> int:

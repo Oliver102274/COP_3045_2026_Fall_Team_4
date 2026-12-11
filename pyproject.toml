@@ -1,11 +1,12 @@
+
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "cop3045-reporting"
+name = "cop3045-team4"
 version = "0.1.0"
-description = "Automated AI job market reporting for COP 3045 Team 4"
+description = "Data preparation and automated AI job market reporting for COP 3045 Team 4"
 requires-python = ">=3.12"
 dependencies = [
     "pandas==3.0.6",
@@ -16,5 +17,8 @@ dependencies = [
 ]
 
 [tool.setuptools]
-packages = ["reporting"]
-package-dir = {reporting = "05-Report/reporting"}
+packages = ["data_preparation", "reporting"]
+
+[tool.setuptools.package-dir]
+data_preparation = "data_preparation"
+reporting = "05-Report/reporting"
