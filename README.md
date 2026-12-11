@@ -60,7 +60,7 @@ The application reads the five CSV files included in `00_Raw_Data/`; no download
 
 The original publisher, download URL, and dataset license are not recorded in this repository. The team must confirm and add that attribution before submission; these files should not be described as independently collected or representative of the entire job market.
 
-## 🛠️Tech Stack
+## 🛠️ Tech Stack
 
 ### 💻 Languages & Libraries
 
@@ -90,7 +90,7 @@ The original publisher, download URL, and dataset license are not recorded in th
 - 🧹 **Pandas & NumPy:** Data processing, cleaning, and analysis.
 - 📊 **Matplotlib & Seaborn:** Data visualization and exploratory analysis.
 - 🗄️ **SQLite & SQLAlchemy:** Database storage and management.
-- 📝 **FPDF:** Automated PDF report generation.
+- 📝 **fpdf2:** Automated PDF report generation.
 - 🌱 **Conda:** Python environment and dependency management.
 - 🔄 **Git & GitHub:** Version control and team collaboration.
 
@@ -125,12 +125,12 @@ Install Miniconda or Anaconda first, then open a Conda-enabled terminal (for exa
    conda activate cop3045
    ```
 
-4. Install the `data_preparation` package
+4. Install the `data_preparation` and `reporting` packages
 
    From the repository root, where `pyproject.toml` is located:
 
    ```bash
-   python -m pip install --no-deps --no-build-isolation -e .
+   python -m pip install -e .
    ```
 
    Install once per environment and project folder. Reinstall if you move the folder or change package configuration; ordinary Python-file updates do not require it.
@@ -147,9 +147,9 @@ Install Miniconda or Anaconda first, then open a Conda-enabled terminal (for exa
 
 ### Environment Notes
 
-Dependencies, including pytest and setuptools, are listed in `environment.yml`. Package installation is configured in `pyproject.toml`.
+`environment.yml` lists the project's pinned dependencies, including Python 3.14.7, `fpdf2==2.8.9`, and test/build tools. `pyproject.toml` installs the `data_preparation` and `reporting` packages in editable mode.
 
-The report uses `fpdf==1.7.2`. Do not install `fpdf2` alongside it because they share the same import name.
+The updated report uses **fpdf2**, not legacy `fpdf`. Do not install both distributions in the same environment because they share the `fpdf` import name.
 
 ## 📈 Visualizations & Reporting
 
@@ -190,7 +190,13 @@ After activating the environment, run from the repository root:
 python 05-Report/generate_report.py
 ```
 
-Requires `03_Data_Cleaning/clean_data.csv`. Run the full application first if it is missing. This command replaces the PDF and four report charts.
+After installing the project with `python -m pip install -e .`, you can also run:
+
+```bash
+python -m reporting.cli
+```
+
+This module command works from another working directory and uses paths in the installed source checkout. Both commands require `03_Data_Cleaning/clean_data.csv`; run the full application first if it is missing. They replace the PDF and four report charts.
 
 ## 📁 Repository Structure
 
@@ -227,6 +233,7 @@ COP_3045_2026_Fall_Team_4/
 |   |   |-- __init__.py                   # Expose ReportGenerator
 |   |   |-- analysis.py                   # Validate data and calculate report findings
 |   |   |-- charts.py                     # Reusable EDA and report chart functions
+|   |   |-- cli.py                        # Typed reporting entry point
 |   |   `-- report.py                     # ReportGenerator class and PDF layout
 |   |-- project_report.pdf                # Generated PDF report
 |   `-- *.png                             # Four generated report charts
@@ -265,18 +272,19 @@ COP_3045_2026_Fall_Team_4/
 |   |-- test_application.py                # Entry-point failure-handling tests
 |   `-- test_reporting.py                 # Report analysis and generation tests
 |-- .gitignore                            # Files excluded from version control
-|-- pyproject.toml                        # data_preparation installation metadata
+|-- pyproject.toml                        # Installable data_preparation and reporting packages
 |-- environment.yml                       # Conda environment and dependencies
 `-- README.md                             # Setup, architecture, and usage guide
 ```
 
 ### 🧩 Reporting Architecture
 
-`generate_report.py` provides a small `main()` function and execution guard. It creates a `ReportGenerator` and calls `generate()`; importing the package does not generate files.
+`generate_report.py` is a small compatibility launcher for `reporting.cli.main()`. The typed entry point creates a `ReportGenerator` and calls `generate()`; importing the package does not generate files. Root-level `pyproject.toml` maps the importable `reporting` package to `05-Report/reporting`, so an editable installation supports standard imports without changing `sys.path` in reporting code or its tests.
 
 - `analysis.py` loads and validates the cleaned CSV and calculates statistics and findings without cleaning or replacing data.
 - `charts.py` provides four reusable plotting functions with the original chart design.
-- `report.py` defines `ReportGenerator`: its constructor stores `_data_file` and `_output_dir`, `generate()` coordinates reporting, and `_write_pdf()` preserves the original PDF layout. Underscores mark internal implementation details by convention.
+- `report.py` defines `ReportGenerator`: its constructor stores `_data_file` and `_output_dir`, and `generate()` coordinates reporting. `_write_pdf()` delegates to `_write_dataset_summary()`, `_write_summary_statistics()`, `_add_chart_page()`, `_write_findings()`, and `_save_pdf()`. These typed, documented methods preserve the original six-page layout. Underscores mark internal implementation details by convention.
+- The PDF uses `fpdf2==2.8.9`. Explicit `new_x` and `new_y` cursor positions preserve line breaks when moving between report sections.
 - Functions and methods have type hints and docstrings. Missing or unusable input and output failures produce descriptive errors, and a failed reporting stage stops the application.
 
 The report preserves the first submission's calculations and analytical limitations. It does not treat missing skills as proof that a job requires no skills.
@@ -313,33 +321,48 @@ python 04_EDA/nongraphical_analysis.py
 
 This requires an existing `03_Data_Cleaning/clean_data.csv` and replaces the nine tables in `04_EDA/output/`.
 
-## Testing with Pytest
+## 🧪 Testing
 
-Activate `cop3045` and run these commands from the repository root.
+From the repository root, after activating the Conda environment and installing the project in editable mode, run all unittest tests:
 
-Run all tests in `tests/`:
+```bash
+python -m unittest discover -s tests -v
+```
+
+To run only the reporting tests:
+
+```bash
+python -m unittest discover -s tests -p "test_reporting.py" -v
+```
+
+The separate pytest-style preparation tests can be run with:
 
 ```bash
 python -m pytest -v
-```
-
-Run only the data preparation pytest tests:
-
-```bash
 python -m pytest tests/test_preparation_pytest.py -v
 ```
 
-The tests cover normal, boundary, and invalid inputs for key validation, dataset joins, and cleaning.
+The tests cover successful, boundary, and invalid inputs across data loading, database operations, analytical joins, cleaning, non-graphical EDA, application failure handling, and PDF reporting. Tests use temporary outputs or mocks where appropriate, though some baseline tests read the included cleaned CSV.
 
 ### Git Bash Temporary-Folder Errors
 
-For users running Git Bash in VS Code: if pytest reports a temporary-folder permission error, use:
+If pytest encounters a temporary-folder permission error in Git Bash on Windows, run:
 
 ```bash
 python -m pytest tests/test_preparation_pytest.py -v --basetemp="$HOME/pytest-temp-cop3045"
 ```
 
-For all tests, omit the test filename. Pytest clears this dedicated folder before each run, so do not store anything else there or use it for simultaneous test runs.
+Use that temporary folder only for pytest; pytest may clear it before running tests.
+
+### Integration Verification
+
+In the separate Python 3.14.7 / fpdf2 2.8.9 testing environment, **89 unittest tests passed**, including **22 reporting tests** and five focused PDF-section tests. The seven-stage application also completed in an isolated project copy using the original raw data. The PDF contained six pages with matching analytical text and findings, and the four report charts matched the legacy baseline at the pixel level. These checks were performed before merging; changes to the combined `pyproject.toml` should be verified again after resolution.
+
+The verification also confirmed that `reporting` can be imported without manually changing `sys.path` and can be run using `python -m reporting.cli` after the editable installation. The source repository's generated files were not changed by the isolated integration test.
+
+The clean environment was prepared through separate Conda and pip installation steps rather than a single uninterrupted creation command. Direct dependency pins are not a complete transitive lockfile or a guarantee across operating systems. A Seaborn/Matplotlib deprecation warning remains nonfatal.
+
+To reproduce the full workflow yourself, run `python Application/main.py` and confirm all seven stages complete and a six-page PDF and four report charts appear. **Use a separate project copy if you need to preserve existing generated database, CSV, image, or PDF files.**
 
 ## 👥 Team Collaboration
 

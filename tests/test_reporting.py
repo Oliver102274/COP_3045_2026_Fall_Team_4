@@ -10,10 +10,10 @@ from unittest.mock import patch
 
 os.environ.setdefault("MPLBACKEND", "Agg")
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-REPORT_DIR = PROJECT_ROOT / "05-Report"
-sys.path.insert(0, str(REPORT_DIR))
 
 import pandas as pd
+from fpdf import FPDF
+from PIL import Image
 from pandas.testing import assert_frame_equal
 
 from reporting import ReportGenerator
@@ -149,13 +149,13 @@ class ReportingTests(unittest.TestCase):
             code = (
                 "from pathlib import Path; import reporting; "
                 "import reporting.analysis, reporting.charts, reporting.report; "
-                "import generate_report; "
+                "import reporting.cli; "
                 "reporting.ReportGenerator(Path('missing.csv'), Path('output'))"
             )
             env = os.environ.copy()
-            env["PYTHONPATH"] = str(REPORT_DIR)
+            env.pop("PYTHONPATH", None)
             result = subprocess.run(
-                [sys.executable, "-B", "-c", code], cwd=directory,
+                [sys.executable, "-I", "-B", "-c", code], cwd=directory,
                 env=env, capture_output=True, text=True,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -207,7 +207,7 @@ class ReportingTests(unittest.TestCase):
                     write_pdf.assert_not_called()
 
     def test_launcher_failure_exit_code(self) -> None:
-        import generate_report
+        from reporting import cli as generate_report
 
         with patch.object(generate_report.ReportGenerator, "generate", side_effect=ValueError("bad data")):
             with patch("sys.stderr") as error_stream:
@@ -215,6 +215,65 @@ class ReportingTests(unittest.TestCase):
                     generate_report.main()
                 self.assertEqual(error.exception.code, 1)
                 self.assertIn("Reporting failed: bad data", str(error_stream.write.call_args_list))
+
+
+class PdfSectionTests(unittest.TestCase):
+    """Exercise section boundaries and fpdf2 cursor behavior with real PDF objects."""
+
+    def setUp(self) -> None:
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.output_dir = Path(self.temporary.name)
+        self.generator = ReportGenerator(self.output_dir / "unused.csv", self.output_dir)
+        self.summary = calculate_summary(sample_data())
+        self.findings = calculate_findings(sample_data())
+        self.pdf = FPDF()
+        self.pdf.set_compression(False)
+
+    def test_summary_and_statistics_fit_on_first_page(self) -> None:
+        self.generator._write_dataset_summary(self.pdf, self.summary, self.findings)
+        self.generator._write_summary_statistics(self.pdf, self.summary)
+        self.assertEqual(self.pdf.page_no(), 1)
+        self.assertAlmostEqual(self.pdf.get_x(), self.pdf.l_margin)
+        self.assertLess(self.pdf.get_y(), self.pdf.page_break_trigger)
+        content = bytes(self.pdf.output()).decode("latin-1")
+        for expected in ["Dataset Summary", "Observations: 4", "Summary Statistics", "USD 30"]:
+            self.assertIn(expected, content)
+
+    def test_chart_page_uses_requested_image(self) -> None:
+        Image.new("RGB", (30, 20), "steelblue").save(self.output_dir / "chart.png")
+        self.generator._add_chart_page(self.pdf, "Chart heading", "chart.png")
+        self.assertEqual(self.pdf.page_no(), 1)
+        content = bytes(self.pdf.output()).decode("latin-1")
+        self.assertIn("Chart heading", content)
+        self.assertIn("/Subtype /Image", content)
+
+    def test_findings_fit_on_one_page(self) -> None:
+        self.generator._write_findings(self.pdf, self.findings)
+        self.assertEqual(self.pdf.page_no(), 1)
+        self.assertAlmostEqual(self.pdf.get_x(), self.pdf.l_margin)
+        self.assertLess(self.pdf.get_y(), self.pdf.page_break_trigger)
+        content = bytes(self.pdf.output()).decode("latin-1")
+        for expected in ["Key Findings", "Entry, Senior", "Limitations", "causation"]:
+            self.assertIn(expected, content)
+
+    def test_coordinator_creates_six_pages(self) -> None:
+        for name in [
+            "standardized_title_postings.png", "salary_by_experience_level.png",
+            "work_arrangement_distribution.png", "job_postings_by_year.png",
+        ]:
+            Image.new("RGB", (30, 20), "steelblue").save(self.output_dir / name)
+        with patch.object(self.generator, "_save_pdf", wraps=self.generator._save_pdf) as save:
+            path = self.generator._write_pdf(self.summary, self.findings)
+        self.assertEqual(save.call_args.args[0].page_no(), 6)
+        self.assertEqual(path, self.output_dir / "project_report.pdf")
+        self.assertTrue(path.read_bytes().startswith(b"%PDF-"))
+
+    def test_save_uses_existing_filename(self) -> None:
+        self.pdf.add_page()
+        path = self.generator._save_pdf(self.pdf)
+        self.assertEqual(path, self.output_dir / "project_report.pdf")
+        self.assertGreater(path.stat().st_size, 0)
 
 
 if __name__ == "__main__":
