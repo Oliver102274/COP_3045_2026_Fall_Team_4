@@ -137,6 +137,7 @@ COP_3045_2026_Fall_Team_4/
 |   |   |-- __init__.py                   # Expose ReportGenerator
 |   |   |-- analysis.py                   # Validate data and calculate report findings
 |   |   |-- charts.py                     # Reusable EDA and report chart functions
+|   |   |-- cli.py                        # Typed reporting entry point
 |   |   `-- report.py                     # ReportGenerator class and PDF layout
 |   |-- project_report.pdf                # Generated PDF report
 |   `-- *.png                             # Four generated report charts
@@ -170,6 +171,7 @@ COP_3045_2026_Fall_Team_4/
 |   |-- test_application.py                # Entry-point failure-handling tests
 |   `-- test_reporting.py                 # Report analysis and generation tests
 |-- .gitignore                            # Files excluded from version control
+|-- pyproject.toml                        # Installable reporting package configuration
 |-- environment.yml                       # Conda environment and dependencies
 `-- README.md                             # Setup, architecture, and usage guide
 ```
@@ -194,11 +196,12 @@ Earlier stages write consolidated CSVs under `01_Data_Collection/output/`, the d
 
 ### 🧩 Reporting Architecture
 
-`generate_report.py` provides a small `main()` function and execution guard. It creates a `ReportGenerator` and calls `generate()`; importing the package does not generate files.
+`generate_report.py` is a small compatibility launcher for `reporting.cli.main()`. The typed entry point creates a `ReportGenerator` and calls `generate()`; importing the package does not generate files. Root-level `pyproject.toml` maps the importable `reporting` package to `05-Report/reporting`, so an editable installation supports standard imports without changing `sys.path` in reporting code or its tests.
 
 - `analysis.py` loads and validates the cleaned CSV and calculates statistics and findings without cleaning or replacing data.
 - `charts.py` provides four reusable plotting functions with the original chart design.
-- `report.py` defines `ReportGenerator`: its constructor stores `_data_file` and `_output_dir`, `generate()` coordinates reporting, and `_write_pdf()` preserves the original PDF layout. Underscores mark internal implementation details by convention.
+- `report.py` defines `ReportGenerator`: its constructor stores `_data_file` and `_output_dir`, and `generate()` coordinates reporting. `_write_pdf()` delegates to `_write_dataset_summary()`, `_write_summary_statistics()`, `_add_chart_page()`, `_write_findings()`, and `_save_pdf()`. These typed, documented methods preserve the original six-page layout. Underscores mark internal implementation details by convention.
+- The PDF uses `fpdf2==2.8.9`. Explicit `new_x` and `new_y` cursor positions preserve line breaks when moving between report sections.
 - Functions and methods have type hints and docstrings. Missing or unusable input and output failures produce descriptive errors, and a failed reporting stage stops the application.
 
 The report preserves the first submission's calculations and analytical limitations. It does not treat missing skills as proof that a job requires no skills.
@@ -265,6 +268,7 @@ Install Miniconda or Anaconda first, then open a Conda-enabled terminal (for exa
    ```bash
    conda env create -f environment.yml
    conda activate cop3045
+   python -m pip install --no-build-isolation -e .
    ```
 
 4. Run the application
@@ -279,16 +283,19 @@ Install Miniconda or Anaconda first, then open a Conda-enabled terminal (for exa
 
 ### 🌱 Environment Notes
 
-`environment.yml` pins the tested Python version, **3.14.7**, and direct package versions. Task 5 aligned the optional notebook dependency `ipykernel` with the installed version, **7.2.0**; all other declared direct versions matched the tested environment. It uses the `defaults` and `conda-forge` channels and pip for the packages installed from PyPI in the verified environment. **Legacy `fpdf==1.7.2` is the only declared PDF implementation**; do not also install `fpdf2`, which shares the `fpdf` import name. The existing report has not been verified with fpdf2.
+`environment.yml` pins the tested Python version, **3.14.7**, and direct package versions, including `ipykernel==7.3.0` and **fpdf2 2.8.9**. It uses the `defaults` and `conda-forge` channels, with pip for Matplotlib, Seaborn, and the tested setuptools build backend. **Do not install legacy `fpdf` alongside `fpdf2`: both use the `fpdf` import name.** The updated reporting code requires fpdf2.
+
+The editable installation (`-e .`) makes `reporting` importable while keeping its source and data paths in this checkout. Run it from the repository root after creating the environment, and repeat it if you move the checkout. This application is intended to run from a source checkout with its datasets, rather than as a standalone wheel.
 
 If you already have a `cop3045` environment, create a separate environment instead of updating it in place:
 
 ```bash
 conda env create -f environment.yml -n cop3045-submission2
 conda activate cop3045-submission2
+python -m pip install --no-build-isolation -e .
 ```
 
-Validation on November 24, 2026 used `C:/Users/nmcav/anaconda3/envs/cop3045/python.exe` (Python 3.14.7). The complete merged suite and isolated seven-stage workflow were verified in that existing environment. A new offline environment was attempted at a temporary prefix using `conda env create --prefix "<temporary-folder>/cop3045-submission2-validation-20261124" --file environment.yml --offline --yes`. Creation failed during dependency resolution because cached channel metadata/packages were unavailable; this does not establish whether those packages are available online. No successful clean-environment creation or test is claimed. Use the separate environment commands above on a connected Conda installation, then rerun tests and the workflow. Exact direct-version pins are not a transitive lockfile.
+Final reporting validation created a separate Conda environment with the declared Conda dependencies, installed the declared pip packages from downloaded wheels, and installed this checkout in editable mode. Tests ran with user-site packages disabled. Python 3.14.7 imported fpdf2 2.8.9, no legacy `fpdf` distribution was installed, and `pip check` passed. Existing working environments were not changed. Because of network/cache restrictions, creation was tested in these separate Conda and pip steps rather than one uninterrupted `conda env create` command. Exact direct-version pins are not a transitive lockfile or a guarantee for every operating system.
 
 ### 📝 Generate Only the PDF
 
@@ -297,6 +304,14 @@ After activating the environment, run from the repository root:
 ```bash
 python 05-Report/generate_report.py
 ```
+
+After the editable installation, the equivalent module command works from any working directory:
+
+```bash
+python -m reporting.cli
+```
+
+It reads and writes files in the installed source checkout, not the current working directory.
 
 This requires an existing `03_Data_Cleaning/clean_data.csv`. Run the full application first if the cleaned file is missing or needs to be regenerated. Reporting writes the same PDF and four PNGs without rerunning collection, database creation, cleaning, or EDA. To launch from another directory, use the full path to either entry-point script; data paths are resolved from the script location.
 
@@ -308,7 +323,7 @@ From the repository root with the environment activated:
 python -B -m unittest discover -s tests -v
 ```
 
-The 84 tests cover loading, source validation, database operations, analytical joins and skills coverage, cleaning, non-graphical EDA, entry-point failure handling, and reporting. Tests use temporary outputs or mocks; the reporting and non-graphical EDA baseline tests read the included cleaned CSV. They do not run the full application or overwrite project outputs. The first 64 passed in the existing `cop3045` environment on November 24, 2026. After the non-graphical EDA refactor added 20 tests, all 84 passed on November 25, 2026 in a pip virtual environment with Python 3.14.3 and the package versions pinned in `environment.yml`; they have not been rerun in the Conda environment.
+All **89 tests passed** in the separate Python 3.14.7 / fpdf2 2.8.9 Conda environment. They cover loading, source validation, database operations, analytical joins and skills coverage, cleaning, non-graphical EDA, entry-point failure handling, and reporting. Reporting has 22 tests, including five focused tests for PDF sections, chart placement, six-page coordination, and saving. Import tests run outside the checkout without a `PYTHONPATH` override. Tests use temporary outputs or mocks; baseline tests read the included cleaned CSV. They do not run the full application or overwrite project outputs.
 
 To run one preparation component, substitute its filename:
 
@@ -320,9 +335,11 @@ python -B -m unittest discover -s tests -p "test_data_cleaning.py" -v
 
 The merged Tasks 1-4 were present and tested together. The verification ran the copied entry point as `"C:/Users/nmcav/anaconda3/envs/cop3045/python.exe" -B "<temporary-project>/Application/main.py"` from outside that copied project. It exited with status 0 after all seven stages. Starting without generated outputs produced five SQLite source tables, collection CSVs, 50,000-row/21-column analytical and cleaned CSVs, EDA tables, three EDA charts, four report charts, and a nonempty PDF. Both job-level CSVs matched the included baseline DataFrames, retained all original job IDs exactly once, and all original CSV/database/chart/PDF hashes remained unchanged.
 
-The PDF received a structural content-stream check: six page objects and the expected summary, statistics, four chart headings, findings, and limitations. All seven PNGs decoded successfully. No PDF renderer or parser was installed, so page layout was not visually inspected; open the generated report locally to check layout before submission. Poppler (`pdfinfo` and `pdftoppm`) can provide independent page-count and rendering checks. A Seaborn/Matplotlib deprecation warning was observed without test failure; no plotting behavior was changed.
+Final reporting validation also ran all seven stages successfully in a separate source/raw-data copy using the new Conda environment. The fpdf2 PDF has exactly six pages. Extracted text matches the freshly generated legacy baseline on every page after whitespace normalization, including statistics, findings, and limitations. All four chart PNGs have identical pixels. All six PDF pages were rendered with Poppler and visually checked for clipping and overlap. The installed module command also succeeded from outside the copied project. Original repository outputs were left unchanged.
 
-Entry-point tests additionally confirm that a failed stage prevents later stages and successful-completion messages, and that a missing final PDF returns failure. Clean-environment reproducibility remains incomplete as described above.
+A Seaborn/Matplotlib deprecation warning about `vert` remains nonfatal; no teammate plotting code was changed. The local Poppler installation reported missing display fonts for Symbol and ArialUnicode, but rendered all pages successfully without visible missing text.
+
+Entry-point tests additionally confirm that a failed stage prevents later stages and successful-completion messages, and that a missing final PDF returns failure. See Environment Notes for the exact scope of the separate-environment verification.
 
 For the full integration check, run `python Application/main.py` and confirm all seven stages finish and the six-page PDF plus four report charts are produced. Use a separate project copy if you need to preserve existing generated files.
 
